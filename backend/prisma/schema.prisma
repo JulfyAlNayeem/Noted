@@ -1,0 +1,88 @@
+// Prisma schema for Noted - Secure Note-Taking Application
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  name                String   @unique
+  passwordHash        String
+  encryptionKeySalt   String?  // Salt for client-side encryption key derivation
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations
+  notes       Note[]
+  sharedNotes SharedNoteAccess[]
+
+  @@map("users")
+}
+
+model Note {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  encryptedContent String    // Encrypted note content (title + body)
+  encryptedTitle   String    // Encrypted title for display in list
+  iv               String    // Initialization vector for decryption
+  color            String    @default("#ffffff")
+  isPinned         Boolean   @default(false)
+  isArchived       Boolean   @default(false)
+  scheduledDelete  DateTime? // For scheduled deletion feature
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relations
+  ownerId String @db.ObjectId
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  // Sharing
+  shareId     String?            // Unique ID for sharing link
+  shareConfig SharedNoteConfig?
+  sharedWith  SharedNoteAccess[]
+
+  @@index([ownerId])
+  @@index([scheduledDelete])
+  @@index([shareId])
+  @@map("notes")
+}
+
+model SharedNoteConfig {
+  id                     String  @id @default(auto()) @map("_id") @db.ObjectId
+  encryptedShareKey      String  // The share key encrypted with owner's key (for owner recovery)
+  shareKeyVerifier       String  // Hash of share key for verification without storing plaintext
+  shareKeySalt           String  // Salt used for key verification
+  sharedEncryptedTitle   String  // Title re-encrypted with share key
+  sharedEncryptedContent String  // Content re-encrypted with share key
+  shareIv                String  // IV for shared encryption
+  deleteOnView           Boolean @default(false) // Delete note after first view
+  viewCount              Int     @default(0) // Track views
+
+  noteId String @unique @db.ObjectId
+  note   Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@map("shared_note_configs")
+}
+
+model SharedNoteAccess {
+  id         String           @id @default(auto()) @map("_id") @db.ObjectId
+  permission NotePermission
+  createdAt  DateTime         @default(now())
+
+  noteId String @db.ObjectId
+  note   Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  userId String? @db.ObjectId
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([noteId, userId])
+  @@map("shared_note_access")
+}
+
+enum NotePermission {
+  READ
+  WRITE
+}

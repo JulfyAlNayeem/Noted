@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuthStore } from '@/stores/auth-store'
+import { authApi } from '@/lib/api'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { StickyNote, AlertTriangle, Lock } from 'lucide-react'
+import { toast } from '@/components/ui/use-toast'
+
+export function LoginPage() {
+  const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState('')
+  
+  const navigate = useNavigate()
+  const { setAuth } = useAuthStore()
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setIsLoading(true)
+
+    try {
+      const { user, token } = await authApi.login(name, password)
+      setAuth(user, token)
+      toast({ title: 'Welcome back!', description: `Logged in as ${user.name}` })
+      navigate('/')
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Invalid credentials')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="w-full max-w-md space-y-8">
+        {/* Header */}
+        <div className="text-center">
+          <div className="flex justify-center mb-4">
+            <div className="rounded-full bg-primary/10 p-4">
+              <StickyNote className="h-10 w-10 text-primary" />
+            </div>
+          </div>
+          <h1 className="text-3xl font-bold">Welcome to Noted</h1>
+          <p className="text-muted-foreground mt-2">
+            Secure, encrypted note-taking
+          </p>
+        </div>
+
+        {/* Login Form */}
+        <div className="bg-card rounded-lg border p-6 shadow-sm">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Username</Label>
+              <Input
+                id="name"
+                type="text"
+                placeholder="Enter your username"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                autoFocus
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            {error && (
+              <div className="flex items-center gap-2 text-sm text-destructive">
+                <AlertTriangle className="h-4 w-4" />
+                {error}
+              </div>
+            )}
+
+            <Button type="submit" className="w-full" disabled={isLoading}>
+              {isLoading ? 'Signing in...' : 'Sign In'}
+            </Button>
+          </form>
+        </div>
+
+        {/* Security Note */}
+        <div className="bg-muted/50 rounded-lg p-4 text-sm">
+          <div className="flex items-start gap-3">
+            <Lock className="h-5 w-5 text-primary mt-0.5" />
+            <div>
+              <p className="font-medium">End-to-End Encrypted</p>
+              <p className="text-muted-foreground mt-1">
+                Your notes are encrypted with your personal key. Only you can read them.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Register Link */}
+        <p className="text-center text-sm text-muted-foreground">
+          Don't have an account?{' '}
+          <Link to="/register" className="text-primary hover:underline">
+            Create one
+          </Link>
+        </p>
+      </div>
+    </div>
+  )
+}

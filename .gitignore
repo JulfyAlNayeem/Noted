@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+
+# Prisma
+prisma/*.db
+
+# Misc
+*.tsbuildinfo
+
+# Local database data and backups
+mongodb-data/
+mongodb-data-backup*/
+
+# Backend build and local files
+backend/dist/
+backend/node_modules/
+backend/.env
+
+# Frontend local files
+frontend/node_modules/
+frontend/.env
+
+# Ignore package-lock if using pnpm (optional)
+package-lock.json
