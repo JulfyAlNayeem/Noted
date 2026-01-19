@@ -265,13 +265,6 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
         shareIvContent,
         deleteOnView,
       })
-        encryptedShareKey,
-        shareKeyVerifier: keyVerifier,
-        sharedEncryptedTitle,
-        sharedEncryptedContent,
-        shareIv: shareIvBase64,
-        deleteOnView,
-      })
 
       setShareKey(newShareKey)
       setShareLink(`${window.location.origin}/shared/${result.shareId}`)
