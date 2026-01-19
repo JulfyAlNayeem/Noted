@@ -12,7 +12,10 @@ export class NotesService {
       data: {
         encryptedContent: dto.encryptedContent,
         encryptedTitle: dto.encryptedTitle,
+        // Store per-field IVs when provided, otherwise fallback to legacy iv
         iv: dto.iv,
+        ivTitle: dto.ivTitle ?? dto.iv,
+        ivContent: dto.ivContent ?? dto.iv,
         color: dto.color,
         scheduledDelete: dto.scheduledDelete,
         ownerId: userId,
@@ -37,6 +40,8 @@ export class NotesService {
         encryptedContent: true,
         encryptedTitle: true,
         iv: true,
+        ivTitle: true,
+        ivContent: true,
         color: true,
         isPinned: true,
         isArchived: true,
@@ -62,6 +67,8 @@ export class NotesService {
         encryptedContent: true,
         encryptedTitle: true,
         iv: true,
+        ivTitle: true,
+        ivContent: true,
         color: true,
         isPinned: true,
         isArchived: true,
@@ -140,7 +147,10 @@ export class NotesService {
       data: {
         encryptedContent: dto.encryptedContent,
         encryptedTitle: dto.encryptedTitle,
-        iv: dto.iv,
+        // Update per-field IVs when provided
+        iv: dto.iv ?? undefined,
+        ivTitle: dto.ivTitle ?? dto.iv ?? undefined,
+        ivContent: dto.ivContent ?? dto.iv ?? undefined,
         color: dto.color,
         isPinned: dto.isPinned,
         isArchived: dto.isArchived,

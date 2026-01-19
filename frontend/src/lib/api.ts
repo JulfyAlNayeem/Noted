@@ -70,7 +70,11 @@ export const notesApi = {
   create: async (note: {
     encryptedContent: string
     encryptedTitle: string
-    iv: string
+    // New per-field IVs (preferred)
+    ivTitle?: string
+    ivContent?: string
+    // Legacy single iv is still allowed for backcompat
+    iv?: string
     color?: string
     scheduledDelete?: string
   }) => {
@@ -81,6 +85,8 @@ export const notesApi = {
   update: async (id: string, note: {
     encryptedContent?: string
     encryptedTitle?: string
+    ivTitle?: string
+    ivContent?: string
     iv?: string
     color?: string
     isPinned?: boolean
@@ -114,6 +120,10 @@ export const shareApi = {
     shareKeyVerifier: string
     sharedEncryptedTitle?: string
     sharedEncryptedContent?: string
+    // Per-field share IVs preferred
+    shareIvTitle?: string
+    shareIvContent?: string
+    // Legacy field allowed for backcompat
     shareIv?: string
     deleteOnView?: boolean
   }) => {

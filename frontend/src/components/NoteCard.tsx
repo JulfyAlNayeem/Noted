@@ -56,8 +56,10 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
       if (!encryptionKey) return
       setIsDecrypting(true)
       try {
-        const title = await decrypt(note.encryptedTitle, note.iv, encryptionKey)
-        const content = await decrypt(note.encryptedContent, note.iv, encryptionKey)
+        const titleIv = (note as any).ivTitle ?? note.iv
+        const contentIv = (note as any).ivContent ?? note.iv
+        const title = await decrypt(note.encryptedTitle, titleIv, encryptionKey)
+        const content = await decrypt(note.encryptedContent, contentIv, encryptionKey)
         setDecryptedTitle(title)
         setDecryptedContent(content)
       } catch (err) {

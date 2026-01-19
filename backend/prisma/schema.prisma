@@ -27,7 +27,9 @@ model Note {
   id               String    @id @default(auto()) @map("_id") @db.ObjectId
   encryptedContent String    // Encrypted note content (title + body)
   encryptedTitle   String    // Encrypted title for display in list
-  iv               String    // Initialization vector for decryption
+  iv               String    // Legacy: single Initialization vector for decryption (kept for backward compatibility)
+  ivTitle          String?   // IV for encryptedTitle (new, per-field)
+  ivContent        String?   // IV for encryptedContent (new, per-field)
   color            String    @default("#ffffff")
   isPinned         Boolean   @default(false)
   isArchived       Boolean   @default(false)
@@ -57,7 +59,9 @@ model SharedNoteConfig {
   shareKeySalt           String  // Salt used for key verification
   sharedEncryptedTitle   String  // Title re-encrypted with share key
   sharedEncryptedContent String  // Content re-encrypted with share key
-  shareIv                String  // IV for shared encryption
+  shareIv                String  // Legacy: single IV for shared encryption (backcompat)
+  shareIvTitle           String? // IV for sharedEncryptedTitle (new)
+  shareIvContent         String? // IV for sharedEncryptedContent (new)
   deleteOnView           Boolean @default(false) // Delete note after first view
   viewCount              Int     @default(0) // Track views
 

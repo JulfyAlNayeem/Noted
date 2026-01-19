@@ -15,6 +15,8 @@ interface SharedNote {
   encryptedContent: string
   encryptedTitle: string
   iv: string
+  ivTitle?: string
+  ivContent?: string
   color: string
   updatedAt: string
   deleteOnView: boolean
@@ -59,16 +61,20 @@ export function SharedNotePage() {
       // Import the share key (it's a base64-encoded raw key)
       const key = await importShareKey(shareKey)
       
+      // Use per-field IVs if present
+      const contentIv = note.ivContent ?? note.iv
+      const titleIv = note.ivTitle ?? note.iv
+
       // Try to decrypt to verify the key is correct
-      const isValid = await verifyDecryption(note.encryptedContent, note.iv, key)
+      const isValid = await verifyDecryption(note.encryptedContent, contentIv, key)
       
       if (!isValid) {
         throw new Error('Invalid encryption key')
       }
 
       // Decrypt the note
-      const title = await decrypt(note.encryptedTitle, note.iv, key)
-      const content = await decrypt(note.encryptedContent, note.iv, key)
+      const title = await decrypt(note.encryptedTitle, titleIv, key)
+      const content = await decrypt(note.encryptedContent, contentIv, key)
       
       setDecryptedTitle(title)
       setDecryptedContent(content)
