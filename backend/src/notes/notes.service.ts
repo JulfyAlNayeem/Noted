@@ -12,8 +12,8 @@ export class NotesService {
       data: {
         encryptedContent: dto.encryptedContent,
         encryptedTitle: dto.encryptedTitle,
-        // Store per-field IVs when provided, otherwise fallback to legacy iv
-        iv: dto.iv,
+        // Store per-field IVs when provided, otherwise fallback to legacy iv or use ivTitle/ivContent
+        iv: dto.iv ?? dto.ivTitle ?? '',
         ivTitle: dto.ivTitle ?? dto.iv,
         ivContent: dto.ivContent ?? dto.iv,
         color: dto.color,

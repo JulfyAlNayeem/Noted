@@ -13,9 +13,10 @@ export class CreateShareDto {
   @IsString()
   sharedEncryptedContent!: string; // Content re-encrypted with share key
 
+  @IsOptional()
   @IsString()
   // Legacy single IV (backcompat) - prefer shareIvTitle/shareIvContent
-  shareIv!: string; // IV for shared encryption
+  shareIv?: string; // IV for shared encryption
 
   @IsOptional()
   @IsString()

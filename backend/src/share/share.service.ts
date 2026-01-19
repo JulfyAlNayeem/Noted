@@ -52,8 +52,8 @@ export class ShareService {
             shareKeySalt,
             sharedEncryptedTitle: dto.sharedEncryptedTitle,
             sharedEncryptedContent: dto.sharedEncryptedContent,
-            // Store per-field share IVs when provided, otherwise fallback to legacy shareIv
-            shareIv: dto.shareIv,
+            // Store per-field share IVs when provided, otherwise fallback to legacy shareIv or use shareIvTitle/shareIvContent
+            shareIv: dto.shareIv ?? dto.shareIvTitle ?? '',
             shareIvTitle: dto.shareIvTitle ?? dto.shareIv,
             shareIvContent: dto.shareIvContent ?? dto.shareIv,
             deleteOnView: dto.deleteOnView || false,

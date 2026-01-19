@@ -7,9 +7,10 @@ export class CreateNoteDto {
   @IsString()
   encryptedTitle!: string;
 
+  @IsOptional()
   @IsString()
   // Legacy single IV (backcompat) - prefer sending ivTitle/ivContent
-  iv!: string;
+  iv?: string;
 
   @IsOptional()
   @IsString()
