@@ -5,7 +5,7 @@ import { authApi } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { StickyNote, AlertTriangle, Lock } from 'lucide-react'
+import { NotebookText, AlertTriangle, Lock } from 'lucide-react'
 import { toast } from '@/components/ui/use-toast'
 
 export function LoginPage() {
@@ -41,7 +41,7 @@ export function LoginPage() {
         <div className="text-center">
           <div className="flex justify-center mb-4">
             <div className="rounded-full bg-primary/10 p-4">
-              <StickyNote className="h-10 w-10 text-primary" />
+              <NotebookText className="h-10 w-10 text-primary" />
             </div>
           </div>
           <h1 className="text-3xl font-bold">Welcome to Noted</h1>
