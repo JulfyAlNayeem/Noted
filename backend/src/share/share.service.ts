@@ -104,10 +104,11 @@ export class ShareService {
       data: { viewCount: { increment: 1 } },
     });
 
-    // Check if should delete after view (use updated value)
-    if (updatedConfig.deleteOnView && updatedConfig.viewCount >= 1) {
+    // Check if should delete after view (delete on second view to allow user to read it first)
+    // viewCount > 1 means this is at least the second request, so user has already seen the content
+    if (updatedConfig.deleteOnView && updatedConfig.viewCount > 1) {
       // Log deletion and delete the note after this view
-      this.logger.log(`Deleting note ${note.id} due to deleteOnView on share ${shareId}`);
+      this.logger.log(`Deleting note ${note.id} due to deleteOnView on share ${shareId} (viewCount: ${updatedConfig.viewCount})`);
       await this.prisma.note.delete({
         where: { id: note.id },
       });
