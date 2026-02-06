@@ -52,7 +52,11 @@ export function emitNoteUpdate(data: {
   noteId: string
   encryptedContent: string
   encryptedTitle: string
-  iv: string
+  // Per-field IVs (preferred)
+  ivTitle?: string
+  ivContent?: string
+  // Legacy single iv for backcompat
+  iv?: string
 }) {
   socket?.emit('note-update', data)
 }

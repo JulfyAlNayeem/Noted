@@ -100,14 +100,17 @@ export class NotesGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('note-update')
   handleNoteUpdate(
     @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() data: { noteId: string; encryptedContent: string; encryptedTitle: string; iv: string },
+    @MessageBody() data: { noteId: string; encryptedContent: string; encryptedTitle: string; iv?: string; ivTitle?: string; ivContent?: string },
   ) {
     // Broadcast to all other clients viewing this note
     client.to(`note:${data.noteId}`).emit('note-updated', {
       noteId: data.noteId,
       encryptedContent: data.encryptedContent,
       encryptedTitle: data.encryptedTitle,
+      // include per-field IVs when present, fallback to legacy iv
       iv: data.iv,
+      ivTitle: data.ivTitle ?? data.iv,
+      ivContent: data.ivContent ?? data.iv,
       updatedBy: client.userId ?? null,
     });
     return { success: true };

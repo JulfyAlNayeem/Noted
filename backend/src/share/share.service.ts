@@ -52,7 +52,10 @@ export class ShareService {
             shareKeySalt,
             sharedEncryptedTitle: dto.sharedEncryptedTitle,
             sharedEncryptedContent: dto.sharedEncryptedContent,
-            shareIv: dto.shareIv,
+            // Store per-field share IVs when provided, otherwise fallback to legacy shareIv or use shareIvTitle/shareIvContent
+            shareIv: dto.shareIv ?? dto.shareIvTitle ?? '',
+            shareIvTitle: dto.shareIvTitle ?? dto.shareIv,
+            shareIvContent: dto.shareIvContent ?? dto.shareIv,
             deleteOnView: dto.deleteOnView || false,
             viewCount: 0,
           },
@@ -101,10 +104,11 @@ export class ShareService {
       data: { viewCount: { increment: 1 } },
     });
 
-    // Check if should delete after view (use updated value)
-    if (updatedConfig.deleteOnView && updatedConfig.viewCount >= 1) {
+    // Check if should delete after view (delete on second view to allow user to read it first)
+    // viewCount > 1 means this is at least the second request, so user has already seen the content
+    if (updatedConfig.deleteOnView && updatedConfig.viewCount > 1) {
       // Log deletion and delete the note after this view
-      this.logger.log(`Deleting note ${note.id} due to deleteOnView on share ${shareId}`);
+      this.logger.log(`Deleting note ${note.id} due to deleteOnView on share ${shareId} (viewCount: ${updatedConfig.viewCount})`);
       await this.prisma.note.delete({
         where: { id: note.id },
       });
@@ -114,7 +118,10 @@ export class ShareService {
       id: note.id,
       encryptedContent: note.shareConfig.sharedEncryptedContent,
       encryptedTitle: note.shareConfig.sharedEncryptedTitle,
+      // Prefer per-field share IVs; fallback to legacy shareIv
       iv: note.shareConfig.shareIv,
+      ivTitle: note.shareConfig.shareIvTitle ?? note.shareConfig.shareIv,
+      ivContent: note.shareConfig.shareIvContent ?? note.shareConfig.shareIv,
       color: note.color,
       shareId: note.shareId,
       updatedAt: note.updatedAt,

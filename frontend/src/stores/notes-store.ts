@@ -5,6 +5,9 @@ export interface Note {
   encryptedContent: string
   encryptedTitle: string
   iv: string
+  // New per-field IV fields (optional, backcompat)
+  ivTitle?: string
+  ivContent?: string
   color: string
   isPinned: boolean
   isArchived: boolean

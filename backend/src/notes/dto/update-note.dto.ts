@@ -15,6 +15,14 @@ export class UpdateNoteDto {
 
   @IsOptional()
   @IsString()
+  ivTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  ivContent?: string;
+
+  @IsOptional()
+  @IsString()
   color?: string;
 
   @IsOptional()

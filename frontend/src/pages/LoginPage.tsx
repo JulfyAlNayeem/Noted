@@ -115,3 +115,8 @@ export function LoginPage() {
     </div>
   )
 }
+
+// " AES‑GCM requires a unique IV for each encryption under the same key. The code reuses the single IV for both title and content of a note — this is a risky design choice and can weaken security. Prefer generating a fresh IV per encrypted message or use an authenticated wrapping scheme." but my question is then how will decrypt same note again and again?
+
+// "AES‑GCM requires a unique IV per encryption under the same key. Reusing an IV leaks information and breaks integrity/authentication.
+// A randomly-generated 12‑byte IV is fine if you persist it alongside the ciphertext (per-field or prefixed). When you later want to decrypt, you read that stored IV and call decrypt(key, ciphertext, iv) — same key, stored IV → correct plaintext." implement this but first you need to read my full process

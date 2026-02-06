@@ -70,12 +70,38 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     async function decryptNote() {
       if (!note || !encryptionKey) return
       try {
-        const decryptedTitle = await decrypt(note.encryptedTitle, note.iv, encryptionKey)
-        const decryptedContent = await decrypt(note.encryptedContent, note.iv, encryptionKey)
+        // Prefer per-field IVs, fallback to legacy single iv
+        const titleIv = (note as any).ivTitle ?? note.iv
+        const contentIv = (note as any).ivContent ?? note.iv
+
+        const decryptedTitle = await decrypt(note.encryptedTitle, titleIv, encryptionKey)
+        const decryptedContent = await decrypt(note.encryptedContent, contentIv, encryptionKey)
         setTitle(decryptedTitle)
         setContent(decryptedContent)
         setColor(note.color)
         setScheduledDelete(note.scheduledDelete)
+
+        // Migration: if legacy single iv was used, re-encrypt with separate IVs and persist
+        if (!((note as any).ivTitle) || !((note as any).ivContent)) {
+          try {
+            // Re-encrypt and save using separate IVs
+            const { ciphertext: newEncryptedTitle, iv: newIvTitle } = await encrypt(decryptedTitle, encryptionKey)
+            const { ciphertext: newEncryptedContent, iv: newIvContent } = await encrypt(decryptedContent, encryptionKey)
+
+            await notesApi.update(note.id, {
+              encryptedContent: newEncryptedContent,
+              encryptedTitle: newEncryptedTitle,
+              ivTitle: newIvTitle,
+              ivContent: newIvContent,
+            })
+
+            // Update local store to reflect new IVs
+            updateNote(note.id, { encryptedContent: newEncryptedContent, encryptedTitle: newEncryptedTitle, ivTitle: newIvTitle, ivContent: newIvContent })
+          } catch (e) {
+            // Migration errors are non-fatal; just log
+            console.error('Migration re-encrypt failed:', e)
+          }
+        }
       } catch (err) {
         toast({
           title: 'Decryption Error',
@@ -104,32 +130,17 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     
     setIsSaving(true)
     try {
-      // Generate single IV for both title and content
-      const iv = crypto.getRandomValues(new Uint8Array(12))
-      const ivBase64 = btoa(String.fromCharCode(...iv))
-      
-      // Encrypt with same IV
-      const encoder = new TextEncoder()
-      const contentEncrypted = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv: iv },
-        encryptionKey,
-        encoder.encode(content)
-      )
-      const titleEncrypted = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv: iv },
-        encryptionKey,
-        encoder.encode(title)
-      )
-      
-      const encryptedContent = btoa(String.fromCharCode(...new Uint8Array(contentEncrypted)))
-      const encryptedTitle = btoa(String.fromCharCode(...new Uint8Array(titleEncrypted)))
-      
+      // Encrypt title & content separately using helper which generates unique IVs
+      const { ciphertext: encryptedTitle, iv: ivTitle } = await encrypt(title, encryptionKey)
+      const { ciphertext: encryptedContent, iv: ivContent } = await encrypt(content, encryptionKey)
+
       if (isNew || !note) {
         // Create new note
         const newNote = await notesApi.create({
           encryptedContent,
           encryptedTitle,
-          iv: ivBase64,
+          ivTitle,
+          ivContent,
           color,
           scheduledDelete: scheduledDelete || undefined,
         })
@@ -142,18 +153,20 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
         const updatedNote = await notesApi.update(note.id, {
           encryptedContent,
           encryptedTitle,
-          iv: ivBase64,
+          ivTitle,
+          ivContent,
           color,
           scheduledDelete,
         })
         updateNote(note.id, updatedNote)
         
-        // Emit real-time update
+        // Emit real-time update (include per-field IVs)
         emitNoteUpdate({
           noteId: note.id,
           encryptedContent,
           encryptedTitle,
-          iv: ivBase64,
+          ivTitle,
+          ivContent,
         })
       }
     } catch (err) {
@@ -224,33 +237,19 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     if (!note || !encryptionKey) return
 
     try {
-      // Decrypt the note with the owner's key
-      const decryptedTitle = await decrypt(note.encryptedTitle, note.iv, encryptionKey)
-      const decryptedContent = await decrypt(note.encryptedContent, note.iv, encryptionKey)
+      // Decrypt the note with the owner's key (prefer per-field IVs)
+      const titleIv = (note as any).ivTitle ?? note.iv
+      const contentIv = (note as any).ivContent ?? note.iv
+      const decryptedTitle = await decrypt(note.encryptedTitle, titleIv, encryptionKey)
+      const decryptedContent = await decrypt(note.encryptedContent, contentIv, encryptionKey)
 
       // Generate a new share key and import it
       const newShareKey = generateShareKey()
       const shareKeyObj = await importShareKey(newShareKey)
 
-      // Use a single IV for both shared title & content
-      const shareIvArr = crypto.getRandomValues(new Uint8Array(12))
-      const shareIvBase64 = btoa(String.fromCharCode(...shareIvArr))
-      const encoder = new TextEncoder()
-
-      const sharedTitleBuf = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv: shareIvArr },
-        shareKeyObj,
-        encoder.encode(decryptedTitle)
-      )
-
-      const sharedContentBuf = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv: shareIvArr },
-        shareKeyObj,
-        encoder.encode(decryptedContent)
-      )
-
-      const sharedEncryptedTitle = btoa(String.fromCharCode(...new Uint8Array(sharedTitleBuf)))
-      const sharedEncryptedContent = btoa(String.fromCharCode(...new Uint8Array(sharedContentBuf)))
+      // Encrypt shared title/content with per-field IVs using the share key
+      const { ciphertext: sharedEncryptedTitle, iv: shareIvTitle } = await encrypt(decryptedTitle, shareKeyObj)
+      const { ciphertext: sharedEncryptedContent, iv: shareIvContent } = await encrypt(decryptedContent, shareKeyObj)
 
       // Hash the share key for verification & encrypt it with owner's key
       const keyVerifier = await hashKey(newShareKey)
@@ -262,7 +261,8 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
         shareKeyVerifier: keyVerifier,
         sharedEncryptedTitle,
         sharedEncryptedContent,
-        shareIv: shareIvBase64,
+        shareIvTitle,
+        shareIvContent,
         deleteOnView,
       })
 
