@@ -11,7 +11,9 @@ export default defineConfig({
     },
   },
   server: {
+    host: process.env.TAURI_DEV_HOST || 'localhost',
     port: 5173,
+    strictPort: true,
     proxy: {
       '/api': {
         target: 'http://localhost:3001',
@@ -19,4 +21,5 @@ export default defineConfig({
       },
     },
   },
+  clearScreen: false,
 })

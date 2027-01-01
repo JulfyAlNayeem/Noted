@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { type Note } from '@/stores/notes-store'
+import { useAuthStore } from '@/stores/auth-store'
 import { NoteCard } from '@/components/NoteCard'
 import { NoteEditor } from '@/components/NoteEditor'
 import { Button } from '@/components/ui/button'
@@ -15,6 +16,25 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
   const [selectedNote, setSelectedNote] = useState<Note | null>(null)
   const [isCreating, setIsCreating] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const user = useAuthStore((state) => state.user)
+
+  useEffect(() => {
+    const onSyncChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        userId?: string
+        remappedNote?: { oldId: string; note: Note }
+      }>).detail
+      if (detail?.userId !== user?.id || !detail.remappedNote) return
+      const { oldId, note: remappedNote } = detail.remappedNote
+      setSelectedNote((current) =>
+        current?.id === oldId
+          ? { ...current, id: remappedNote.id }
+          : current,
+      )
+    }
+    window.addEventListener('notes-sync-changed', onSyncChanged)
+    return () => window.removeEventListener('notes-sync-changed', onSyncChanged)
+  }, [user?.id])
 
   const pinnedNotes = notes.filter(n => n.isPinned && !n.isArchived)
   const unpinnedNotes = notes.filter(n => !n.isPinned && !n.isArchived)
