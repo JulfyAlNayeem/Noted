@@ -1,194 +1,153 @@
-import axios from 'axios';
-import { Platform } from 'react-native';
+import axios from 'axios'
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  createdAt: string;
-  encryptionKeySalt?: string | null;
-}
+const API_URL = import.meta.env.VITE_API_URL || '/api'
 
-export interface AuthSession {
-  user: AuthUser;
-  token: string;
-}
+export const api = axios.create({
+  baseURL: API_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+})
 
-export interface NoteRecord {
-  id: string;
-  encryptedContent: string;
-  encryptedTitle: string;
-  iv: string;
-  ivTitle?: string | null;
-  ivContent?: string | null;
-  color: string;
-  isPinned: boolean;
-  isArchived: boolean;
-  scheduledDelete: string | null;
-  shareId: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SharedNoteRecord {
-  id: string;
-  encryptedContent: string;
-  encryptedTitle: string;
-  iv: string;
-  ivTitle?: string | null;
-  ivContent?: string | null;
-  color: string;
-  updatedAt: string;
-  deleteOnView: boolean;
-  owner: { name: string };
-}
-
-export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL ||
-  (Platform.OS === 'android' ? 'http://10.0.2.2:3001/api' : 'http://localhost:3001/api');
-
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  headers: { 'Content-Type': 'application/json' },
-});
-
-let accessToken: string | null = null;
-
+// Request interceptor to add auth token
 api.interceptors.request.use((config) => {
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
+  const token = localStorage.getItem('token')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
-  return config;
-});
+  return config
+})
 
-export function setApiToken(token: string | null) {
-  accessToken = token;
+// Response interceptor for error handling
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Clear auth state on unauthorized
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      window.location.href = '/login'
+    }
+    return Promise.reject(error)
+  }
+)
+
+// Auth API
+export const authApi = {
+  register: async (name: string, password: string, encryptionKeySalt?: string) => {
+    const { data } = await api.post('/auth/register', { name, password, encryptionKeySalt })
+    return data
+  },
+  
+  login: async (name: string, password: string) => {
+    const { data } = await api.post('/auth/login', { name, password })
+    return data
+  },
+  
+  getProfile: async () => {
+    const { data } = await api.get('/auth/me')
+    return data
+  },
 }
 
-export const authApi = {
-  async login(name: string, password: string): Promise<AuthSession> {
-    const { data } = await api.post<AuthSession>('/auth/login', { name, password });
-    return data;
-  },
-
-  async register(
-    name: string,
-    password: string,
-    encryptionKeySalt: string,
-  ): Promise<AuthSession> {
-    const { data } = await api.post<AuthSession>('/auth/register', {
-      name,
-      password,
-      encryptionKeySalt,
-    });
-    return data;
-  },
-};
-
+// Notes API
 export const notesApi = {
-  async getAll(): Promise<NoteRecord[]> {
-    const { data } = await api.get<NoteRecord[]>('/notes');
-    return data;
+  getAll: async () => {
+    const { data } = await api.get('/notes')
+    return data
   },
-
-  async getArchived(): Promise<NoteRecord[]> {
-    const { data } = await api.get<NoteRecord[]>('/notes/archived');
-    return data;
+  
+  getArchived: async () => {
+    const { data } = await api.get('/notes/archived')
+    return data
   },
-
-  async create(note: {
-    encryptedContent: string;
-    encryptedTitle: string;
-    ivTitle: string;
-    ivContent: string;
-    color: string;
-    scheduledDelete?: string;
-  }): Promise<NoteRecord> {
-    const { data } = await api.post<NoteRecord>('/notes', note);
-    return data;
+  
+  getOne: async (id: string) => {
+    const { data } = await api.get(`/notes/${id}`)
+    return data
   },
-
-  async update(
-    id: string,
-    note: {
-      encryptedContent?: string;
-      encryptedTitle?: string;
-      ivTitle?: string;
-      ivContent?: string;
-      color?: string;
-      isPinned?: boolean;
-      isArchived?: boolean;
-      scheduledDelete?: string | null;
-    },
-  ): Promise<NoteRecord> {
-    const { data } = await api.put<NoteRecord>(`/notes/${id}`, note);
-    return data;
+  
+  create: async (note: {
+    encryptedContent: string
+    encryptedTitle: string
+    // New per-field IVs (preferred)
+    ivTitle?: string
+    ivContent?: string
+    // Legacy single iv is still allowed for backcompat
+    iv?: string
+    color?: string
+    scheduledDelete?: string
+  }) => {
+    const { data } = await api.post('/notes', note)
+    return data
   },
-
-  async delete(id: string): Promise<void> {
-    await api.delete(`/notes/${id}`);
+  
+  update: async (id: string, note: {
+    encryptedContent?: string
+    encryptedTitle?: string
+    ivTitle?: string
+    ivContent?: string
+    iv?: string
+    color?: string
+    isPinned?: boolean
+    isArchived?: boolean
+    scheduledDelete?: string | null
+  }) => {
+    const { data } = await api.put(`/notes/${id}`, note)
+    return data
   },
-
-  async togglePin(id: string): Promise<NoteRecord> {
-    const { data } = await api.patch<NoteRecord>(`/notes/${id}/pin`);
-    return data;
+  
+  delete: async (id: string) => {
+    const { data } = await api.delete(`/notes/${id}`)
+    return data
   },
-
-  async toggleArchive(id: string): Promise<NoteRecord> {
-    const { data } = await api.patch<NoteRecord>(`/notes/${id}/archive`);
-    return data;
+  
+  togglePin: async (id: string) => {
+    const { data } = await api.patch(`/notes/${id}/pin`)
+    return data
   },
-};
+  
+  toggleArchive: async (id: string) => {
+    const { data } = await api.patch(`/notes/${id}/archive`)
+    return data
+  },
+}
 
+// Share API
 export const shareApi = {
-  async createShareLink(
-    noteId: string,
-    details: {
-      encryptedShareKey: string;
-      shareKeyVerifier: string;
-      sharedEncryptedTitle: string;
-      sharedEncryptedContent: string;
-      shareIvTitle: string;
-      shareIvContent: string;
-      deleteOnView: boolean;
-    },
-  ): Promise<{ shareId: string; shareLink: string }> {
-    const { data } = await api.post<{ shareId: string; shareLink: string }>(
-      `/share/notes/${noteId}`,
-      details,
-    );
-    return data;
+  createShareLink: async (noteId: string, data: {
+    encryptedShareKey: string
+    shareKeyVerifier: string
+    sharedEncryptedTitle?: string
+    sharedEncryptedContent?: string
+    // Per-field share IVs preferred
+    shareIvTitle?: string
+    shareIvContent?: string
+    // Legacy field allowed for backcompat
+    shareIv?: string
+    deleteOnView?: boolean
+  }) => {
+    const response = await api.post(`/share/notes/${noteId}`, data)
+    return response.data
   },
-
-  async getSharedNote(shareId: string): Promise<SharedNoteRecord> {
-    const { data } = await api.get<SharedNoteRecord>(`/share/public/${shareId}`);
-    return data;
+  
+  getSharedNote: async (shareId: string) => {
+    const { data } = await api.get(`/share/public/${shareId}`)
+    return data
   },
-
-  async verifyShareKey(shareId: string, keyVerifier: string): Promise<{ valid: boolean }> {
-    const { data } = await api.post<{ valid: boolean }>(
-      `/share/public/${shareId}/verify`,
-      { keyVerifier },
-    );
-    return data;
+  
+  verifyShareKey: async (shareId: string, keyVerifier: string) => {
+    const { data } = await api.post(`/share/public/${shareId}/verify`, { keyVerifier })
+    return data
   },
-};
-
-export function getAuthErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError<{ message?: unknown }>(error)) {
-    const message = error.response?.data?.message;
-    if (typeof message === 'string') {
-      return message;
-    }
-    if (Array.isArray(message)) {
-      const details = message.filter((item): item is string => typeof item === 'string').join(', ');
-      if (details) {
-        return details;
-      }
-    }
-    if (!error.response) {
-      return 'Unable to reach the server. Check your API URL and connection.';
-    }
-  }
-
-  return fallback;
+  
+  removeShareLink: async (noteId: string) => {
+    const { data } = await api.delete(`/share/notes/${noteId}`)
+    return data
+  },
+  
+  getSharedWithMe: async () => {
+    const { data } = await api.get('/share/shared-with-me')
+    return data
+  },
 }

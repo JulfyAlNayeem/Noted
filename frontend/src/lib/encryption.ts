@@ -1,88 +1,138 @@
-import * as Crypto from 'expo-crypto';
-import { pbkdf2Async } from '@noble/hashes/pbkdf2';
-import { sha256 } from '@noble/hashes/sha256';
-import { bytesToUtf8, utf8ToBytes } from '@noble/hashes/utils';
+// Client-side encryption utilities using Web Crypto API
+// All encryption/decryption happens on the client - server never sees plaintext
 
-const KEY_ITERATIONS = 100_000;
-const KEY_LENGTH = 32;
+const ALGORITHM = 'AES-GCM'
+const KEY_LENGTH = 256
+const IV_LENGTH = 12 // 96 bits for GCM
 
-export type EncryptionKey = Crypto.AESEncryptionKey;
-
-export async function deriveKey(
-  password: string,
-  salt?: Uint8Array,
-): Promise<{ key: EncryptionKey; salt: Uint8Array }> {
-  const keySalt = salt ?? (await Crypto.getRandomBytesAsync(16));
-  const keyBytes = await pbkdf2Async(sha256, password, keySalt, {
-    c: KEY_ITERATIONS,
-    dkLen: KEY_LENGTH,
-  });
-
-  return {
-    key: await Crypto.AESEncryptionKey.import(keyBytes),
-    salt: keySalt,
-  };
+// Derive a cryptographic key from user's password/key phrase
+export async function deriveKey(password: string, salt?: Uint8Array): Promise<{ key: CryptoKey; salt: Uint8Array }> {
+  const encoder = new TextEncoder()
+  const passwordBuffer = encoder.encode(password)
+  
+  // Generate or use provided salt
+  const keySalt = salt || crypto.getRandomValues(new Uint8Array(16))
+  
+  // Import password as key material (use ArrayBuffer)
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    passwordBuffer.buffer as ArrayBuffer,
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  )
+  
+  // Derive the actual encryption key (salt must be a BufferSource)
+  const key = await crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: keySalt.buffer as ArrayBuffer,
+      iterations: 100000,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    { name: ALGORITHM, length: KEY_LENGTH },
+    true, // Make key extractable so it can be exported to localStorage
+    ['encrypt', 'decrypt']
+  )
+  
+  return { key, salt: keySalt }
 }
 
-export async function encrypt(
-  plaintext: string,
-  key: EncryptionKey,
-): Promise<{ ciphertext: string; iv: string }> {
-  const sealed = await Crypto.aesEncryptAsync(utf8ToBytes(plaintext), key);
-  const ciphertext = await sealed.ciphertext({ encoding: 'base64', includeTag: true });
-  const iv = await sealed.iv('base64');
-  return { ciphertext, iv };
+// Encrypt plaintext content
+export async function encrypt(plaintext: string, key: CryptoKey): Promise<{ ciphertext: string; iv: string }> {
+  const encoder = new TextEncoder()
+  const data = encoder.encode(plaintext)
+  
+  // Generate random IV
+  const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH))
+  
+  // Encrypt (iv must be a BufferSource) — pass ArrayBuffer for data
+  const encryptedBuffer = await crypto.subtle.encrypt(
+    { name: ALGORITHM, iv: iv.buffer as ArrayBuffer },
+    key,
+    data.buffer as ArrayBuffer
+  )
+  
+  // Convert to base64 for storage
+  const ciphertext = bufferToBase64(encryptedBuffer)
+  const ivString = bufferToBase64(iv)
+  
+  return { ciphertext, iv: ivString }
 }
 
-export async function decrypt(
-  ciphertext: string,
-  iv: string,
-  key: EncryptionKey,
-): Promise<string> {
-  const sealed = Crypto.AESSealedData.fromParts(iv, ciphertext, 16);
-  const plaintext = await Crypto.aesDecryptAsync(sealed, key);
-  return bytesToUtf8(plaintext);
+// Decrypt ciphertext content
+export async function decrypt(ciphertext: string, iv: string, key: CryptoKey): Promise<string> {
+  const decoder = new TextDecoder()
+  
+  // Convert from base64
+  const encryptedBuffer = base64ToBuffer(ciphertext)
+  const ivBuffer = base64ToBuffer(iv)
+  
+  // Decrypt (iv must be a BufferSource) — pass ArrayBuffer for encrypted data
+  const decryptedBuffer = await crypto.subtle.decrypt(
+    { name: ALGORITHM, iv: ivBuffer.buffer as ArrayBuffer },
+    key,
+    encryptedBuffer.buffer as ArrayBuffer
+  )
+  
+  return decoder.decode(decryptedBuffer)
 }
 
-export async function verifyDecryption(
-  ciphertext: string,
-  iv: string,
-  key: EncryptionKey,
-): Promise<boolean> {
-  try {
-    await decrypt(ciphertext, iv, key);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function generateShareKey(): Promise<string> {
-  const key = await Crypto.getRandomBytesAsync(32);
-  return bytesToBase64(key);
-}
-
+// Hash a key for verification (used for share key verification)
 export async function hashKey(key: string): Promise<string> {
-  return bytesToBase64(sha256(utf8ToBytes(key)));
+  const encoder = new TextEncoder()
+  const data = encoder.encode(key)
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data)
+  return bufferToBase64(hashBuffer)
 }
 
-export async function importShareKey(base64Key: string): Promise<EncryptionKey> {
-  return Crypto.AESEncryptionKey.import(base64Key, 'base64');
+// Generate a random share key
+export function generateShareKey(): string {
+  const array = crypto.getRandomValues(new Uint8Array(32))
+  return bufferToBase64(array)
 }
 
-export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let index = 0; index < bytes.length; index += 1) {
-    binary += String.fromCharCode(bytes[index]);
+// Helper: Buffer to Base64
+function bufferToBase64(buffer: ArrayBuffer | Uint8Array): string {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)
+  let binary = ''
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i])
   }
-  return btoa(binary);
+  return btoa(binary)
 }
 
-export function base64ToBytes(encoded: string): Uint8Array {
-  const binary = atob(encoded);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
+// Helper: Base64 to Buffer
+function base64ToBuffer(base64: string): Uint8Array {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
   }
-  return bytes;
+  return bytes
+}
+
+// Validate that a key can decrypt content (for verification)
+export async function verifyDecryption(ciphertext: string, iv: string, key: CryptoKey): Promise<boolean> {
+  try {
+    await decrypt(ciphertext, iv, key)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Import a raw base64 share key as CryptoKey
+export async function importShareKey(base64Key: string): Promise<CryptoKey> {
+  const keyData = base64ToBuffer(base64Key)
+  // Ensure we pass an ArrayBuffer (slice handles byteOffset/length correctly)
+  const keyArrayBuffer = keyData.buffer.slice(keyData.byteOffset, keyData.byteOffset + keyData.byteLength) as ArrayBuffer
+  return await crypto.subtle.importKey(
+    'raw',
+    keyArrayBuffer,
+    { name: ALGORITHM },
+    false,
+    ['encrypt', 'decrypt']
+  )
 }
