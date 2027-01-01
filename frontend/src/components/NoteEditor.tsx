@@ -2,7 +2,13 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useNotesStore, type Note } from '@/stores/notes-store'
 import { useThemeStore } from '@/stores/theme-store'
-import { notesApi, shareApi } from '@/lib/api'
+import { shareApi } from '@/lib/api'
+import {
+  createNoteOfflineFirst,
+  deleteNoteOfflineFirst,
+  hasPendingMutation,
+  updateNoteOfflineFirst,
+} from '@/lib/offline-notes'
 import { encrypt, decrypt, generateShareKey, hashKey, importShareKey } from '@/lib/encryption'
 import { cn, NOTE_COLORS } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -44,12 +50,13 @@ interface NoteEditorProps {
 }
 
 export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
-  const { encryptionKey } = useAuthStore()
+  const { encryptionKey, user } = useAuthStore()
   const { theme } = useThemeStore()
   const { updateNote, addNote, removeNote } = useNotesStore()
   
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
+  const [isReady, setIsReady] = useState(Boolean(isNew))
   const [color, setColor] = useState(note?.color || '#ffffff')
   const [scheduledDelete, setScheduledDelete] = useState<string | null>(note?.scheduledDelete || null)
   const [isSaving, setIsSaving] = useState(false)
@@ -61,6 +68,15 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
   const [deleteOnView, setDeleteOnView] = useState(false)
   
   const saveTimeoutRef = useRef<NodeJS.Timeout>()
+  const decryptedFingerprintRef = useRef<string | null>(null)
+  const noteFingerprint = note
+    ? [
+        note.encryptedTitle,
+        note.encryptedContent,
+        note.ivTitle ?? note.iv,
+        note.ivContent ?? note.iv,
+      ].join(':')
+    : null
   const isDarkMode = theme !== 'light'
   const noteColor = NOTE_COLORS.find(c => c.value === color)
   const displayColor = isDarkMode ? (noteColor?.darkValue || NOTE_COLORS[0].darkValue) : (noteColor?.value || NOTE_COLORS[0].value)
@@ -69,6 +85,8 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
   useEffect(() => {
     async function decryptNote() {
       if (!note || !encryptionKey) return
+      if (decryptedFingerprintRef.current === noteFingerprint) return
+      setIsReady(false)
       try {
         // Prefer per-field IVs, fallback to legacy single iv
         const titleIv = (note as any).ivTitle ?? note.iv
@@ -80,6 +98,8 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
         setContent(decryptedContent)
         setColor(note.color)
         setScheduledDelete(note.scheduledDelete)
+        decryptedFingerprintRef.current = noteFingerprint
+        setIsReady(true)
 
         // Migration: if legacy single iv was used, re-encrypt with separate IVs and persist
         if (!((note as any).ivTitle) || !((note as any).ivContent)) {
@@ -88,7 +108,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
             const { ciphertext: newEncryptedTitle, iv: newIvTitle } = await encrypt(decryptedTitle, encryptionKey)
             const { ciphertext: newEncryptedContent, iv: newIvContent } = await encrypt(decryptedContent, encryptionKey)
 
-            await notesApi.update(note.id, {
+            await updateNoteOfflineFirst(user!.id, note.id, {
               encryptedContent: newEncryptedContent,
               encryptedTitle: newEncryptedTitle,
               ivTitle: newIvTitle,
@@ -114,7 +134,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     if (!isNew) {
       decryptNote()
     }
-  }, [note, encryptionKey, isNew])
+  }, [note, noteFingerprint, encryptionKey, isNew, user])
 
   // Join note room for real-time updates
   useEffect(() => {
@@ -126,7 +146,12 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
 
   // Auto-save with debounce
   const autoSave = useCallback(async () => {
-    if (!encryptionKey) return
+    if (
+      !encryptionKey ||
+      !user ||
+      !isReady ||
+      (!isNew && decryptedFingerprintRef.current !== noteFingerprint)
+    ) return
     
     setIsSaving(true)
     try {
@@ -136,7 +161,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
 
       if (isNew || !note) {
         // Create new note
-        const newNote = await notesApi.create({
+        const newNote = await createNoteOfflineFirst(user.id, {
           encryptedContent,
           encryptedTitle,
           ivTitle,
@@ -150,7 +175,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
         onClose()
       } else {
         // Update existing note
-        const updatedNote = await notesApi.update(note.id, {
+        const updatedNote = await updateNoteOfflineFirst(user.id, note.id, {
           encryptedContent,
           encryptedTitle,
           ivTitle,
@@ -161,13 +186,15 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
         updateNote(note.id, updatedNote)
         
         // Emit real-time update (include per-field IVs)
-        emitNoteUpdate({
-          noteId: note.id,
-          encryptedContent,
-          encryptedTitle,
-          ivTitle,
-          ivContent,
-        })
+        if (!note.id.startsWith('local-') && !hasPendingMutation(user.id, note.id)) {
+          emitNoteUpdate({
+            noteId: note.id,
+            encryptedContent,
+            encryptedTitle,
+            ivTitle,
+            ivContent,
+          })
+        }
       }
     } catch (err) {
       toast({
@@ -178,11 +205,11 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     } finally {
       setIsSaving(false)
     }
-  }, [encryptionKey, title, content, color, scheduledDelete, note, isNew, addNote, updateNote, onSave, onClose])
+  }, [encryptionKey, user, isReady, noteFingerprint, title, content, color, scheduledDelete, note, isNew, addNote, updateNote, onSave, onClose])
 
   // Debounced save for existing notes
   useEffect(() => {
-    if (isNew || !note) return
+    if (isNew || !note || !isReady || decryptedFingerprintRef.current !== noteFingerprint) return
     
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current)
@@ -197,13 +224,13 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
         clearTimeout(saveTimeoutRef.current)
       }
     }
-  }, [title, content, color, scheduledDelete])
+  }, [title, content, color, scheduledDelete, isReady, isNew, note, noteFingerprint])
 
   const handleTogglePin = async () => {
     if (!note) return
     try {
-      await notesApi.togglePin(note.id)
-      updateNote(note.id, { isPinned: !note.isPinned })
+      const updated = await updateNoteOfflineFirst(user!.id, note.id, { isPinned: !note.isPinned })
+      updateNote(note.id, { ...updated, isPinned: !note.isPinned })
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to pin note', variant: 'destructive' })
     }
@@ -212,8 +239,8 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
   const handleToggleArchive = async () => {
     if (!note) return
     try {
-      await notesApi.toggleArchive(note.id)
-      updateNote(note.id, { isArchived: !note.isArchived })
+      const updated = await updateNoteOfflineFirst(user!.id, note.id, { isArchived: !note.isArchived })
+      updateNote(note.id, { ...updated, isArchived: !note.isArchived })
       onSave()
       onClose()
     } catch (err) {
@@ -225,7 +252,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     if (!note) return
     if (!confirm('Are you sure you want to delete this note?')) return
     try {
-      await notesApi.delete(note.id)
+      await deleteNoteOfflineFirst(user!.id, note.id)
       removeNote(note.id)
       onClose()
     } catch (err) {

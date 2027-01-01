@@ -29,6 +29,7 @@ interface NotesState {
   setNotes: (notes: Note[]) => void
   addNote: (note: Note) => void
   updateNote: (id: string, updates: Partial<Note>) => void
+  replaceNoteId: (oldId: string, note: Note) => void
   removeNote: (id: string) => void
   setSelectedNote: (note: Note | null) => void
   setLoading: (loading: boolean) => void
@@ -52,6 +53,11 @@ export const useNotesStore = create<NotesState>((set) => ({
     selectedNote: state.selectedNote?.id === id
       ? { ...state.selectedNote, ...updates }
       : state.selectedNote,
+  })),
+
+  replaceNoteId: (oldId, note) => set((state) => ({
+    notes: state.notes.map((item) => item.id === oldId ? note : item),
+    selectedNote: state.selectedNote?.id === oldId ? note : state.selectedNote,
   })),
   
   removeNote: (id) => set((state) => ({

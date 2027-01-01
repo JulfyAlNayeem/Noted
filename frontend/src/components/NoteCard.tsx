@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useNotesStore, type Note } from '@/stores/notes-store'
 import { useThemeStore } from '@/stores/theme-store'
-import { notesApi } from '@/lib/api'
 import { decrypt } from '@/lib/encryption'
+import {
+  deleteNoteOfflineFirst,
+  updateNoteOfflineFirst,
+} from '@/lib/offline-notes'
 import { cn, NOTE_COLORS } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -33,7 +36,7 @@ interface NoteCardProps {
 }
 
 export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
-  const { encryptionKey } = useAuthStore()
+  const { encryptionKey, user } = useAuthStore()
   const { theme } = useThemeStore()
   const { updateNote, removeNote } = useNotesStore()
   const [decryptedTitle, setDecryptedTitle] = useState('')
@@ -76,8 +79,8 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
   const handleTogglePin = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
-      await notesApi.togglePin(note.id)
-      updateNote(note.id, { isPinned: !note.isPinned })
+      const updated = await updateNoteOfflineFirst(user!.id, note.id, { isPinned: !note.isPinned })
+      updateNote(note.id, { ...updated, isPinned: !note.isPinned })
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to pin note', variant: 'destructive' })
     }
@@ -86,8 +89,8 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
   const handleToggleArchive = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
-      await notesApi.toggleArchive(note.id)
-      updateNote(note.id, { isArchived: !note.isArchived })
+      const updated = await updateNoteOfflineFirst(user!.id, note.id, { isArchived: !note.isArchived })
+      updateNote(note.id, { ...updated, isArchived: !note.isArchived })
       onUpdate()
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to archive note', variant: 'destructive' })
@@ -98,7 +101,7 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
     e.stopPropagation()
     if (!confirm('Are you sure you want to delete this note?')) return
     try {
-      await notesApi.delete(note.id)
+      await deleteNoteOfflineFirst(user!.id, note.id)
       removeNote(note.id)
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to delete note', variant: 'destructive' })
@@ -107,8 +110,8 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
 
   const handleColorChange = async (color: string) => {
     try {
-      await notesApi.update(note.id, { color })
-      updateNote(note.id, { color })
+      const updated = await updateNoteOfflineFirst(user!.id, note.id, { color })
+      updateNote(note.id, { ...updated, color })
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to change color', variant: 'destructive' })
     }

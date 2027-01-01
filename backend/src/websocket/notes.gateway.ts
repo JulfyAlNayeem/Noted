@@ -11,13 +11,21 @@ import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { Logger } from '@nestjs/common';
 
+const corsOrigins = (
+  process.env.CORS_ORIGINS ??
+  'http://localhost:5173,http://localhost:3000,http://localhost:8081'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 interface AuthenticatedSocket extends Socket {
   userId?: string;
 }
 
 @WebSocketGateway({
   cors: {
-    origin: ['http://localhost:5173', 'http://localhost:3000'],
+    origin: corsOrigins,
     credentials: true,
   },
 })
