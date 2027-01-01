@@ -3,12 +3,12 @@ generator client {
 }
 
 datasource db {
-  provider = "mongodb"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  id                  String   @id @default(uuid()) @db.Uuid
   name                String   @unique
   passwordHash        String
   encryptionKeySalt   String?
@@ -22,7 +22,7 @@ model User {
 }
 
 model Note {
-  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  id               String    @id @default(uuid()) @db.Uuid
   encryptedContent String    
   encryptedTitle   String    
   iv               String
@@ -35,7 +35,7 @@ model Note {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  ownerId String @db.ObjectId
+  ownerId String @db.Uuid
   owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   shareId     String?
@@ -49,7 +49,7 @@ model Note {
 }
 
 model SharedNoteConfig {
-  id                     String  @id @default(auto()) @map("_id") @db.ObjectId
+  id                     String  @id @default(uuid()) @db.Uuid
   encryptedShareKey      String
   shareKeyVerifier       String
   shareKeySalt           String
@@ -61,21 +61,21 @@ model SharedNoteConfig {
   deleteOnView           Boolean @default(false)
   viewCount              Int     @default(0)
 
-  noteId String @unique @db.ObjectId
+  noteId String @unique @db.Uuid
   note   Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
 
   @@map("shared_note_configs")
 }
 
 model SharedNoteAccess {
-  id         String           @id @default(auto()) @map("_id") @db.ObjectId
+  id         String           @id @default(uuid()) @db.Uuid
   permission NotePermission
   createdAt  DateTime         @default(now())
 
-  noteId String @db.ObjectId
+  noteId String @db.Uuid
   note   Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
 
-  userId String? @db.ObjectId
+  userId String? @db.Uuid
   user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([noteId, userId])

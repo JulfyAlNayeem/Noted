@@ -10,7 +10,7 @@ import { EncryptionKeyModal } from '@/components/EncryptionKeyModal'
 import { useEffect, useState } from 'react'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, encryptionKey, user } = useAuthStore()
+  const { isAuthenticated, isGuest, encryptionKey, user } = useAuthStore()
   const [isRestoringKey, setIsRestoringKey] = useState(true)
   const isNewEncryptionKeySetup =
     sessionStorage.getItem('noted:new-encryption-key-user') === user?.id
@@ -54,8 +54,12 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
     restoreKey()
   }, [encryptionKey])
   
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !isGuest) {
     return <Navigate to="/login" replace />
+  }
+
+  if (isGuest) {
+    return <>{children}</>
   }
   
   if (isRestoringKey) {

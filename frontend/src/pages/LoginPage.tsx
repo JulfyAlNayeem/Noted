@@ -16,7 +16,12 @@ export function LoginPage() {
   const [error, setError] = useState('')
   
   const navigate = useNavigate()
-  const { setAuth } = useAuthStore()
+  const { setAuth, enterGuestMode } = useAuthStore()
+
+  const handleContinueAsGuest = () => {
+    enterGuestMode()
+    navigate('/')
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -104,6 +109,12 @@ export function LoginPage() {
               {isLoading ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
+
+          <div className="mt-4">
+            <Button type="button" variant="outline" className="w-full" onClick={handleContinueAsGuest}>
+              Continue as Guest
+            </Button>
+          </div>
         </div>
 
         {/* Security Note */}

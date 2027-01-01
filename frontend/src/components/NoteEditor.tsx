@@ -9,6 +9,11 @@ import {
   hasPendingMutation,
   updateNoteOfflineFirst,
 } from '@/lib/offline-notes'
+import {
+  createGuestNote,
+  deleteGuestNote,
+  updateGuestNote,
+} from '@/lib/guest-notes'
 import { encrypt, decrypt, generateShareKey, hashKey, importShareKey } from '@/lib/encryption'
 import { cn, NOTE_COLORS } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -50,7 +55,7 @@ interface NoteEditorProps {
 }
 
 export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
-  const { encryptionKey, user } = useAuthStore()
+  const { encryptionKey, user, isGuest } = useAuthStore()
   const { theme } = useThemeStore()
   const { updateNote, addNote, removeNote } = useNotesStore()
   
@@ -70,12 +75,14 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
   const saveTimeoutRef = useRef<NodeJS.Timeout>()
   const decryptedFingerprintRef = useRef<string | null>(null)
   const noteFingerprint = note
-    ? [
-        note.encryptedTitle,
-        note.encryptedContent,
-        note.ivTitle ?? note.iv,
-        note.ivContent ?? note.iv,
-      ].join(':')
+    ? isGuest
+      ? [note.title ?? '', note.content ?? '', note.updatedAt].join(':')
+      : [
+          note.encryptedTitle,
+          note.encryptedContent,
+          note.ivTitle ?? note.iv,
+          note.ivContent ?? note.iv,
+        ].join(':')
     : null
   const isDarkMode = theme !== 'light'
   const noteColor = NOTE_COLORS.find(c => c.value === color)
@@ -84,6 +91,15 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
   // Decrypt note content on load
   useEffect(() => {
     async function decryptNote() {
+      if (isGuest && note) {
+        setTitle(note.title ?? '')
+        setContent(note.content ?? '')
+        setColor(note.color)
+        setScheduledDelete(note.scheduledDelete)
+        decryptedFingerprintRef.current = noteFingerprint
+        setIsReady(true)
+        return
+      }
       if (!note || !encryptionKey) return
       if (decryptedFingerprintRef.current === noteFingerprint) return
       setIsReady(false)
@@ -134,7 +150,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     if (!isNew) {
       decryptNote()
     }
-  }, [note, noteFingerprint, encryptionKey, isNew, user])
+  }, [note, noteFingerprint, encryptionKey, isNew, user, isGuest])
 
   // Join note room for real-time updates
   useEffect(() => {
@@ -146,6 +162,35 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
 
   // Auto-save with debounce
   const autoSave = useCallback(async () => {
+    if (isGuest && isReady) {
+      setIsSaving(true)
+      try {
+        if (isNew || !note) {
+          const newNote = createGuestNote({
+            title,
+            content,
+            color,
+            scheduledDelete,
+          })
+          addNote(newNote)
+          toast({ title: 'Note created' })
+          onSave()
+          onClose()
+        } else {
+          const updatedNote = updateGuestNote(note.id, {
+            title,
+            content,
+            color,
+            scheduledDelete,
+          })
+          updateNote(note.id, updatedNote)
+        }
+      } finally {
+        setIsSaving(false)
+      }
+      return
+    }
+
     if (
       !encryptionKey ||
       !user ||
@@ -205,7 +250,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     } finally {
       setIsSaving(false)
     }
-  }, [encryptionKey, user, isReady, noteFingerprint, title, content, color, scheduledDelete, note, isNew, addNote, updateNote, onSave, onClose])
+  }, [encryptionKey, user, isGuest, isReady, noteFingerprint, title, content, color, scheduledDelete, note, isNew, addNote, updateNote, onSave, onClose])
 
   // Debounced save for existing notes
   useEffect(() => {
@@ -229,6 +274,11 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
   const handleTogglePin = async () => {
     if (!note) return
     try {
+      if (isGuest) {
+        const updated = updateGuestNote(note.id, { isPinned: !note.isPinned })
+        updateNote(note.id, updated)
+        return
+      }
       const updated = await updateNoteOfflineFirst(user!.id, note.id, { isPinned: !note.isPinned })
       updateNote(note.id, { ...updated, isPinned: !note.isPinned })
     } catch (err) {
@@ -239,6 +289,13 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
   const handleToggleArchive = async () => {
     if (!note) return
     try {
+      if (isGuest) {
+        const updated = updateGuestNote(note.id, { isArchived: !note.isArchived })
+        updateNote(note.id, updated)
+        onSave()
+        onClose()
+        return
+      }
       const updated = await updateNoteOfflineFirst(user!.id, note.id, { isArchived: !note.isArchived })
       updateNote(note.id, { ...updated, isArchived: !note.isArchived })
       onSave()
@@ -252,6 +309,12 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
     if (!note) return
     if (!confirm('Are you sure you want to delete this note?')) return
     try {
+      if (isGuest) {
+        deleteGuestNote(note.id)
+        removeNote(note.id)
+        onClose()
+        return
+      }
       await deleteNoteOfflineFirst(user!.id, note.id)
       removeNote(note.id)
       onClose()
@@ -261,7 +324,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
   }
 
   const handleShare = async () => {
-    if (!note || !encryptionKey) return
+    if (!note || !encryptionKey || isGuest) return
 
     try {
       // Decrypt the note with the owner's key (prefer per-field IVs)
@@ -347,7 +410,7 @@ export function NoteEditor({ note, isNew, onClose, onSave }: NoteEditorProps) {
             />
             <div className="flex items-center gap-1">
               {isSaving && <span className="text-xs text-muted-foreground">Saving...</span>}
-              {!isNew && note && (
+              {!isNew && note && !isGuest && (
                 <>
                   <Button size="icon" variant="ghost" onClick={handleTogglePin}>
                     {note.isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}

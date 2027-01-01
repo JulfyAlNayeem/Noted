@@ -8,6 +8,7 @@ import {
   loadNotesOfflineFirst,
 } from '@/lib/offline-notes'
 import { connectSocket } from '@/lib/socket'
+import { getGuestNotes } from '@/lib/guest-notes'
 import { Header } from '@/components/Header'
 import { NotesGrid } from '@/components/NotesGrid'
 import { Archive, NotebookText } from 'lucide-react'
@@ -18,7 +19,7 @@ interface NotesPageProps {
 }
 
 export function NotesPage({ archived = false }: NotesPageProps) {
-  const { token, user } = useAuthStore()
+  const { token, user, isGuest } = useAuthStore()
   const { notes, setNotes, setLoading, replaceNoteId } = useNotesStore()
   const queryClient = useQueryClient()
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
@@ -47,9 +48,11 @@ export function NotesPage({ archived = false }: NotesPageProps) {
 
   // Load from the API when available and use the encrypted local cache otherwise.
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['notes', user?.id, archived ? 'archived' : 'active'],
-    enabled: Boolean(user?.id),
-    queryFn: () => loadNotesOfflineFirst(user!.id, archived),
+    queryKey: ['notes', isGuest ? 'guest' : user?.id, archived ? 'archived' : 'active'],
+    enabled: isGuest || Boolean(user?.id),
+    queryFn: () => isGuest
+      ? Promise.resolve(getGuestNotes(archived))
+      : loadNotesOfflineFirst(user!.id, archived),
   })
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export function NotesPage({ archived = false }: NotesPageProps) {
   }, [data, isLoading, setNotes, setLoading])
 
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id || isGuest) return
 
     const refreshPendingCount = () => setPendingCount(getPendingMutationCount(user.id))
     const sync = async () => {
@@ -115,13 +118,13 @@ export function NotesPage({ archived = false }: NotesPageProps) {
       window.removeEventListener('notes-api-status', onApiStatus)
       window.clearInterval(interval)
     }
-  }, [user?.id, queryClient, replaceNoteId])
+  }, [user?.id, isGuest, queryClient, replaceNoteId])
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container py-6">
-        {(!isOnline || !apiAvailable || pendingCount > 0) && (
+        {!isGuest && (!isOnline || !apiAvailable || pendingCount > 0) && (
           <div
             role="status"
             className="mb-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-muted-foreground"
@@ -131,6 +134,15 @@ export function NotesPage({ archived = false }: NotesPageProps) {
               : !apiAvailable
                 ? 'The server is unavailable. Your encrypted notes remain saved on this device.'
                 : `${pendingCount} change${pendingCount === 1 ? '' : 's'} saved on this device and waiting to sync.`}
+          </div>
+        )}
+
+        {isGuest && (
+          <div
+            role="status"
+            className="mb-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-muted-foreground"
+          >
+            Guest mode: notes are stored only on this device and are not encrypted. Register or sign in to encrypt and sync them.
           </div>
         )}
 

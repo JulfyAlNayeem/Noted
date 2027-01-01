@@ -27,7 +27,12 @@ export function RegisterPage() {
   const [error, setError] = useState('')
   
   const navigate = useNavigate()
-  const { setAuth } = useAuthStore()
+  const { setAuth, enterGuestMode } = useAuthStore()
+
+  const handleContinueAsGuest = () => {
+    enterGuestMode()
+    navigate('/')
+  }
 
   const passwordRequirements = [
     { met: password.length >= 8, text: 'At least 8 characters' },
@@ -195,6 +200,12 @@ export function RegisterPage() {
               {isLoading ? 'Creating account...' : 'Create Account'}
             </Button>
           </form>
+
+          <div className="mt-4">
+            <Button type="button" variant="outline" className="w-full" onClick={handleContinueAsGuest}>
+              Continue as Guest
+            </Button>
+          </div>
         </div>
 
         {/* Security Note */}

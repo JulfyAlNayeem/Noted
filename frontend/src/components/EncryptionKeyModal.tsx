@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
+import { migrateGuestNotes } from '@/lib/guest-notes'
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,10 @@ export function EncryptionKeyModal({ isSetup = false }: EncryptionKeyModalProps)
         throw new Error('Encryption keys do not match')
       }
       await initializeEncryptionKey(encryptionKey)
+      const initializedKey = useAuthStore.getState().encryptionKey
+      if (initializedKey) {
+        await migrateGuestNotes(initializedKey)
+      }
       if (isSetup) {
         sessionStorage.removeItem('noted:new-encryption-key-user')
       }

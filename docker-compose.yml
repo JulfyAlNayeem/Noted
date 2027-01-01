@@ -1,18 +1,18 @@
-version: "3.8"
 services:
-  mongo27019:
-    image: mongo:8.0
-    container_name: mongo27019
+  postgres:
+    image: postgres:16-alpine
+    container_name: noted-postgres
     restart: unless-stopped
-    command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
-      - "27019:27017"
+      - "5432:5432"
     volumes:
-      - ./mongodb-data:/data/db
+      - ./postgres-data:/var/lib/postgresql/data
     environment:
-      MONGO_INITDB_DATABASE: noted
+      POSTGRES_DB: noted
+      POSTGRES_USER: noted
+      POSTGRES_PASSWORD: noted_dev_password
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --eval \"db.runCommand({ping:1})\" || exit 1"]
+      test: ["CMD-SHELL", "pg_isready -U noted -d noted"]
       interval: 10s
       timeout: 5s
       retries: 5

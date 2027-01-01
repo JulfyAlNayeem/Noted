@@ -13,7 +13,7 @@ A secure, minimalist note-taking web application with end-to-end encryption, ins
 
 ## Tech Stack
 
-- **Backend**: NestJS, MongoDB, Prisma ORM
+- **Backend**: NestJS, PostgreSQL, Prisma ORM
 - **Frontend**: React, TypeScript, Vite, Tailwind CSS, shadcn/ui
 - **Security**: Web Crypto API (AES-GCM encryption), JWT authentication
 
@@ -22,7 +22,7 @@ A secure, minimalist note-taking web application with end-to-end encryption, ins
 ### Prerequisites
 
 - Node.js 18+
-- MongoDB (local or cloud instance)
+- Docker Desktop (for the local PostgreSQL container) or PostgreSQL 16+
 - npm or yarn
 
 ### Installation
@@ -42,14 +42,16 @@ npm run install:all
 ```bash
 cd backend
 cp .env.example .env
-# Edit .env with your MongoDB connection string and JWT secret
+# Edit .env with the PostgreSQL connection string and JWT secret
 ```
 
-4. Generate Prisma client:
+4. Start PostgreSQL and apply the checked-in migration:
 ```bash
+docker compose up -d postgres
 cd backend
-npm run prisma:generate
-npm run prisma:push
+pnpm install
+pnpm prisma:generate
+pnpm prisma:migrate:deploy
 ```
 
 5. Start the development servers:

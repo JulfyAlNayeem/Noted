@@ -15,9 +15,11 @@ interface AuthState {
   encryptionKey: CryptoKey | null
   keySalt: Uint8Array | null
   isAuthenticated: boolean
+  isGuest: boolean
   
   // Actions
   setAuth: (user: User, token: string) => void
+  enterGuestMode: () => void
   setEncryptionKey: (key: CryptoKey, salt: Uint8Array) => void
   logout: () => void
   initializeEncryptionKey: (password: string) => Promise<void>
@@ -31,10 +33,25 @@ export const useAuthStore = create<AuthState>()(
       encryptionKey: null,
       keySalt: null,
       isAuthenticated: false,
+      isGuest: false,
       
       setAuth: (user, token) => {
         localStorage.setItem('token', token)
-        set({ user, token, isAuthenticated: true })
+        set({ user, token, isAuthenticated: true, isGuest: false })
+      },
+
+      enterGuestMode: () => {
+        localStorage.removeItem('token')
+        localStorage.removeItem('keySalt')
+        localStorage.removeItem('encryptionKey')
+        set({
+          user: null,
+          token: null,
+          encryptionKey: null,
+          keySalt: null,
+          isAuthenticated: false,
+          isGuest: true,
+        })
       },
       
       setEncryptionKey: (encryptionKey, keySalt) => {
@@ -61,6 +78,7 @@ export const useAuthStore = create<AuthState>()(
           encryptionKey: null,
           keySalt: null,
           isAuthenticated: false,
+          isGuest: false,
         })
       },
       
@@ -145,6 +163,7 @@ export const useAuthStore = create<AuthState>()(
         user: state.user,
         token: state.token,
         isAuthenticated: state.isAuthenticated,
+        isGuest: state.isGuest,
       }),
     }
   )

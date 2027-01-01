@@ -7,6 +7,10 @@ import {
   deleteNoteOfflineFirst,
   updateNoteOfflineFirst,
 } from '@/lib/offline-notes'
+import {
+  deleteGuestNote,
+  updateGuestNote,
+} from '@/lib/guest-notes'
 import { cn, NOTE_COLORS } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -36,7 +40,7 @@ interface NoteCardProps {
 }
 
 export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
-  const { encryptionKey, user } = useAuthStore()
+  const { encryptionKey, user, isGuest } = useAuthStore()
   const { theme } = useThemeStore()
   const { updateNote, removeNote } = useNotesStore()
   const [decryptedTitle, setDecryptedTitle] = useState('')
@@ -56,6 +60,12 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
 
   useEffect(() => {
     async function decryptNote() {
+      if (isGuest) {
+        setDecryptedTitle(note.title ?? '')
+        setDecryptedContent(note.content ?? '')
+        setIsDecrypting(false)
+        return
+      }
       if (!encryptionKey) return
       setIsDecrypting(true)
       try {
@@ -74,11 +84,16 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
       }
     }
     decryptNote()
-  }, [note, encryptionKey])
+  }, [note, encryptionKey, isGuest])
 
   const handleTogglePin = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
+      if (isGuest) {
+        updateGuestNote(note.id, { isPinned: !note.isPinned })
+        onUpdate()
+        return
+      }
       const updated = await updateNoteOfflineFirst(user!.id, note.id, { isPinned: !note.isPinned })
       updateNote(note.id, { ...updated, isPinned: !note.isPinned })
     } catch (err) {
@@ -89,6 +104,11 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
   const handleToggleArchive = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
+      if (isGuest) {
+        updateGuestNote(note.id, { isArchived: !note.isArchived })
+        onUpdate()
+        return
+      }
       const updated = await updateNoteOfflineFirst(user!.id, note.id, { isArchived: !note.isArchived })
       updateNote(note.id, { ...updated, isArchived: !note.isArchived })
       onUpdate()
@@ -101,6 +121,11 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
     e.stopPropagation()
     if (!confirm('Are you sure you want to delete this note?')) return
     try {
+      if (isGuest) {
+        deleteGuestNote(note.id)
+        removeNote(note.id)
+        return
+      }
       await deleteNoteOfflineFirst(user!.id, note.id)
       removeNote(note.id)
     } catch (err) {
@@ -110,6 +135,11 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
 
   const handleColorChange = async (color: string) => {
     try {
+      if (isGuest) {
+        updateGuestNote(note.id, { color })
+        onUpdate()
+        return
+      }
       const updated = await updateNoteOfflineFirst(user!.id, note.id, { color })
       updateNote(note.id, { ...updated, color })
     } catch (err) {

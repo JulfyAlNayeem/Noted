@@ -114,4 +114,3 @@ export class AuthService {
   }
 }
 
-// Get-Process -Name mongod -ErrorAction SilentlyContinue | Stop-Process -Force ; Start-Sleep -Seconds 1 ; Remove-Item "C:\Users\hacni\OneDrive\Documents\Projects\Noted\mongodb-data\mongod.lock" -Force -ErrorAction SilentlyContinue ; mongod --dbpath "C:\Users\hacni\OneDrive\Documents\Projects\Noted\mongodb-data" --port 27019 --bind_ip 127.0.0.1 --replSet rs0

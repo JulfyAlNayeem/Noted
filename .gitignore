@@ -36,6 +36,7 @@ prisma/*.db
 *.tsbuildinfo
 
 # Local database data and backups
+postgres-data/
 mongodb-data/
 mongodb-data-backup*/
 
@@ -50,3 +51,4 @@ frontend/.env
 
 # Ignore package-lock if using pnpm (optional)
 package-lock.json
+backend/.env.example
