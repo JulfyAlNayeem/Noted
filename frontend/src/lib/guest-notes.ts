@@ -10,7 +10,11 @@ function readGuestNotes(): Note[] {
 
   try {
     const notes = JSON.parse(raw)
-    return Array.isArray(notes) ? notes : []
+    if (!Array.isArray(notes)) return []
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+    const retained = notes.filter((note) => !note.deletedAt || new Date(note.deletedAt).getTime() > cutoff)
+    if (retained.length !== notes.length) writeGuestNotes(retained)
+    return retained
   } catch {
     return []
   }
@@ -24,8 +28,8 @@ function guestNoteId() {
   return `guest-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-export function getGuestNotes(archived = false) {
-  return readGuestNotes().filter((note) => note.isArchived === archived)
+export function getGuestNotes(view: 'active' | 'archived' | 'deleted' = 'active') {
+  return readGuestNotes().filter((note) => view === 'deleted' ? Boolean(note.deletedAt) : !note.deletedAt && note.isArchived === (view === 'archived'))
 }
 
 export function createGuestNote(data: {
@@ -66,7 +70,36 @@ export function updateGuestNote(id: string, updates: Partial<Note>) {
 }
 
 export function deleteGuestNote(id: string) {
+  writeGuestNotes(readGuestNotes().map((note) => note.id === id ? { ...note, deletedAt: new Date().toISOString() } : note))
+}
+
+export function restoreGuestNote(id: string) {
+  writeGuestNotes(readGuestNotes().map((note) => note.id === id ? { ...note, deletedAt: null } : note))
+}
+
+export function permanentlyDeleteGuestNote(id: string) {
   writeGuestNotes(readGuestNotes().filter((note) => note.id !== id))
+}
+
+export function emptyGuestRecycleBin() {
+  writeGuestNotes(readGuestNotes().filter((note) => !note.deletedAt))
+}
+
+export function exportGuestNotes() {
+  return JSON.stringify({ format: 'noted-guest-notes', version: 1, notes: readGuestNotes() }, null, 2)
+}
+
+export function importGuestNotes(raw: string) {
+  const parsed = JSON.parse(raw)
+  if (parsed?.format !== 'noted-guest-notes' || parsed?.version !== 1 || !Array.isArray(parsed.notes)) {
+    throw new Error('This file is not a supported Noted guest notes export.')
+  }
+  const existing = readGuestNotes()
+  const seen = new Set(existing.map((note) => note.id))
+  const incoming = parsed.notes.filter((note: Note) => note && typeof note.title === 'string' && typeof note.content === 'string')
+    .map((note: Note) => ({ ...note, id: seen.has(note.id) ? guestNoteId() : note.id }))
+  writeGuestNotes([...incoming, ...existing])
+  return incoming.length
 }
 
 export async function migrateGuestNotes(encryptionKey: CryptoKey) {

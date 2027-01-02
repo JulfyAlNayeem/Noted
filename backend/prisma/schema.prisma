@@ -32,6 +32,7 @@ model Note {
   isPinned         Boolean   @default(false)
   isArchived       Boolean   @default(false)
   scheduledDelete  DateTime?
+  deletedAt        DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -44,6 +45,7 @@ model Note {
 
   @@index([ownerId])
   @@index([scheduledDelete])
+  @@index([deletedAt])
   @@index([shareId])
   @@map("notes")
 }

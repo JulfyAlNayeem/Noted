@@ -109,6 +109,7 @@ function App() {
             </PrivateRoute>
           }
         />
+        <Route path="/trash" element={<PrivateRoute><NotesPage deleted /></PrivateRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Toaster />

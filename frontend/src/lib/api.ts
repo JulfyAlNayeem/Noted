@@ -61,6 +61,18 @@ export const notesApi = {
     const { data } = await api.get('/notes/archived')
     return data
   },
+  getDeleted: async () => {
+    const { data } = await api.get('/notes/deleted')
+    return data
+  },
+  restore: async (id: string) => {
+    const { data } = await api.post(`/notes/${id}/restore`)
+    return data
+  },
+  emptyRecycleBin: async () => {
+    const { data } = await api.delete('/notes/deleted')
+    return data
+  },
   
   getOne: async (id: string) => {
     const { data } = await api.get(`/notes/${id}`)
@@ -99,6 +111,10 @@ export const notesApi = {
   
   delete: async (id: string) => {
     const { data } = await api.delete(`/notes/${id}`)
+    return data
+  },
+  permanentlyDelete: async (id: string) => {
+    const { data } = await api.delete(`/notes/${id}/permanent`)
     return data
   },
   

@@ -12,6 +12,7 @@ export interface Note {
   isPinned: boolean
   isArchived: boolean
   scheduledDelete: string | null
+  deletedAt?: string | null
   shareId: string | null
   createdAt: string
   updatedAt: string

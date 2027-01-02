@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 
 } from '@/components/ui/dropdown-menu'
-import { User, Palette, LogOut, Archive, Home, Check, NotepadTextDashed } from 'lucide-react'
+import { User, Palette, LogOut, Archive, Home, Check, NotepadTextDashed, Trash2 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { disconnectSocket } from '@/lib/socket'
 
@@ -52,6 +52,11 @@ export function Header() {
               >
                 <Archive className="h-4 w-4" />
                 Archive
+              </Button>
+            </Link>
+            <Link to="/trash">
+              <Button variant={location.pathname === '/trash' ? 'secondary' : 'ghost'} size="sm" className="gap-2">
+                <Trash2 className="h-4 w-4" />Recycle bin
               </Button>
             </Link>
           </nav>

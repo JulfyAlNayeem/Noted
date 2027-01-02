@@ -30,6 +30,7 @@ export class NotesService {
       where: {
         ownerId: userId,
         isArchived: false,
+        deletedAt: null,
       },
       orderBy: [
         { isPinned: 'desc' },
@@ -60,6 +61,7 @@ export class NotesService {
       where: {
         ownerId: userId,
         isArchived: true,
+        deletedAt: null,
       },
       orderBy: { updatedAt: 'desc' },
       select: {
@@ -80,6 +82,29 @@ export class NotesService {
     });
 
     return notes;
+  }
+
+  async findDeletedByUser(userId: string) {
+    return this.prisma.note.findMany({
+      where: { ownerId: userId, deletedAt: { not: null } },
+      orderBy: { deletedAt: 'desc' },
+    });
+  }
+
+  async restore(noteId: string, userId: string) {
+    const note = await this.prisma.note.findUnique({ where: { id: noteId } });
+    if (!note || note.ownerId !== userId || !note.deletedAt) throw new NotFoundException('Deleted note not found');
+    return this.prisma.note.update({ where: { id: noteId }, data: { deletedAt: null } });
+  }
+
+  async emptyRecycleBin(userId: string) {
+    const deleted = await this.prisma.note.findMany({ where: { ownerId: userId, deletedAt: { not: null } }, select: { id: true } });
+    for (const note of deleted) {
+      await this.prisma.sharedNoteAccess.deleteMany({ where: { noteId: note.id } });
+      await this.prisma.sharedNoteConfig.deleteMany({ where: { noteId: note.id } });
+      await this.prisma.note.delete({ where: { id: note.id } });
+    }
+    return { deleted: deleted.length };
   }
 
   async findOne(noteId: string, userId: string) {
@@ -174,11 +199,18 @@ export class NotesService {
       throw new ForbiddenException('Only the owner can delete this note');
     }
 
-    await this.prisma.note.delete({
-      where: { id: noteId },
-    });
+    await this.prisma.note.update({ where: { id: noteId }, data: { deletedAt: new Date() } });
 
     return { message: 'Note deleted successfully' };
+  }
+
+  async permanentlyDelete(noteId: string, userId: string) {
+    const note = await this.prisma.note.findUnique({ where: { id: noteId } });
+    if (!note || note.ownerId !== userId || !note.deletedAt) throw new NotFoundException('Deleted note not found');
+    await this.prisma.sharedNoteAccess.deleteMany({ where: { noteId } });
+    await this.prisma.sharedNoteConfig.deleteMany({ where: { noteId } });
+    await this.prisma.note.delete({ where: { id: noteId } });
+    return { message: 'Note permanently deleted' };
   }
 
   async togglePin(noteId: string, userId: string) {

@@ -35,6 +35,18 @@ export class NotesController {
     return this.notesService.findArchivedByUser(req.user.id);
   }
 
+  @Get('deleted')
+  async findDeleted(@Request() req: any) { return this.notesService.findDeletedByUser(req.user.id); }
+
+  @Delete('deleted')
+  async emptyRecycleBin(@Request() req: any) { return this.notesService.emptyRecycleBin(req.user.id); }
+
+  @Post(':id/restore')
+  async restore(@Request() req: any, @Param('id') id: string) { return this.notesService.restore(id, req.user.id); }
+
+  @Delete(':id/permanent')
+  async permanentlyDelete(@Request() req: any, @Param('id') id: string) { return this.notesService.permanentlyDelete(id, req.user.id); }
+
   @Get(':id')
   async findOne(@Request() req: any, @Param('id') id: string) {
     return this.notesService.findOne(id, req.user.id);

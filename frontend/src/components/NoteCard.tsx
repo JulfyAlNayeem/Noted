@@ -9,8 +9,11 @@ import {
 } from '@/lib/offline-notes'
 import {
   deleteGuestNote,
+  permanentlyDeleteGuestNote,
+  restoreGuestNote,
   updateGuestNote,
 } from '@/lib/guest-notes'
+import { notesApi } from '@/lib/api'
 import { cn, NOTE_COLORS } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -29,6 +32,7 @@ import {
   Palette,
   Clock,
   Share2,
+  RotateCcw,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from '@/components/ui/use-toast'
@@ -37,9 +41,10 @@ interface NoteCardProps {
   note: Note
   onClick: () => void
   onUpdate: () => void
+  deleted?: boolean
 }
 
-export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
+export function NoteCard({ note, onClick, onUpdate, deleted = false }: NoteCardProps) {
   const { encryptionKey, user, isGuest } = useAuthStore()
   const { theme } = useThemeStore()
   const { updateNote, removeNote } = useNotesStore()
@@ -124,10 +129,12 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
       if (isGuest) {
         deleteGuestNote(note.id)
         removeNote(note.id)
+        onUpdate()
         return
       }
       await deleteNoteOfflineFirst(user!.id, note.id)
       removeNote(note.id)
+      onUpdate()
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to delete note', variant: 'destructive' })
     }
@@ -145,6 +152,22 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to change color', variant: 'destructive' })
     }
+  }
+
+  const handleRestore = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (isGuest) restoreGuestNote(note.id)
+    else await notesApi.restore(note.id)
+    onUpdate()
+  }
+
+  const handlePermanentDelete = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!confirm('Permanently delete this note?')) return
+    if (isGuest) permanentlyDeleteGuestNote(note.id)
+    else await notesApi.permanentlyDelete(note.id)
+    removeNote(note.id)
+    onUpdate()
   }
 
   return (
@@ -198,6 +221,10 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
 
       {/* Actions toolbar */}
       <div className="absolute bottom-0 left-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-end gap-0.5 bg-gradient-to-t from-black/5 to-transparent rounded-b-xl">
+        {deleted ? <>
+          <Button size="icon" variant="ghost" title="Restore note" className="h-8 w-8" onClick={handleRestore}><RotateCcw className="h-3.5 w-3.5" /></Button>
+          <Button size="icon" variant="ghost" title="Delete permanently" className="h-8 w-8 text-destructive" onClick={handlePermanentDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
+        </> : <>
         <Button
           size="icon"
           variant="ghost"
@@ -252,6 +279,7 @@ export function NoteCard({ note, onClick, onUpdate }: NoteCardProps) {
         >
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
+        </>}
       </div>
 
       {/* Updated time */}

@@ -12,14 +12,16 @@ export class ScheduledTasksService {
   @Cron(CronExpression.EVERY_MINUTE)
   async handleScheduledDeletions() {
     const now = new Date();
+    const recycleCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
     try {
       // Find notes that need to be deleted
       const notesToDelete = await this.prisma.note.findMany({
         where: {
-          scheduledDelete: {
-            lte: now,
-          },
+          OR: [
+            { scheduledDelete: { lte: now } },
+            { deletedAt: { lte: recycleCutoff } },
+          ],
         },
         select: { id: true },
       });

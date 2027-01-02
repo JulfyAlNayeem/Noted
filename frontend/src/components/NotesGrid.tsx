@@ -10,9 +10,10 @@ import { NotebookText, Plus, Search } from 'lucide-react'
 interface NotesGridProps {
   notes: Note[]
   onRefresh: () => void
+  deleted?: boolean
 }
 
-export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
+export function NotesGrid({ notes, onRefresh, deleted = false }: NotesGridProps) {
   const [selectedNote, setSelectedNote] = useState<Note | null>(null)
   const [isCreating, setIsCreating] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -36,8 +37,8 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
     return () => window.removeEventListener('notes-sync-changed', onSyncChanged)
   }, [user?.id])
 
-  const pinnedNotes = notes.filter(n => n.isPinned && !n.isArchived)
-  const unpinnedNotes = notes.filter(n => !n.isPinned && !n.isArchived)
+  const pinnedNotes = notes.filter(n => n.isPinned)
+  const unpinnedNotes = notes.filter(n => !n.isPinned)
 
   // Simple client-side search (searches decrypted titles/content stored in component state)
   // Note: In production, you might want a more sophisticated approach
@@ -47,7 +48,7 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
   return (
     <div className="space-y-6">
       {/* Search and Create */}
-      <div className="flex gap-4">
+      {!deleted && <div className="flex gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -61,7 +62,7 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
           <Plus className="h-4 w-4" />
           New Note
         </Button>
-      </div>
+      </div>}
 
       {/* Empty State */}
       {notes.length === 0 && (
@@ -71,10 +72,10 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
           <p className="text-muted-foreground mb-4">
             Create your first secure note
           </p>
-          <Button onClick={() => setIsCreating(true)} className="gap-2">
+          {!deleted && <Button onClick={() => setIsCreating(true)} className="gap-2">
             <Plus className="h-4 w-4" />
             Create Note
-          </Button>
+          </Button>}
         </div>
       )}
 
@@ -91,6 +92,7 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
                   note={note}
                   onClick={() => setSelectedNote(note)}
                   onUpdate={onRefresh}
+                  deleted={deleted}
                 />
               </div>
             ))}
@@ -113,6 +115,7 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
                   note={note}
                   onClick={() => setSelectedNote(note)}
                   onUpdate={onRefresh}
+                  deleted={deleted}
                 />
               </div>
             ))}
@@ -121,7 +124,7 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
       )}
 
       {/* Note Editor Modal */}
-      {selectedNote && (
+      {!deleted && selectedNote && (
         <NoteEditor
           note={selectedNote}
           onClose={() => setSelectedNote(null)}
@@ -130,7 +133,7 @@ export function NotesGrid({ notes, onRefresh }: NotesGridProps) {
       )}
 
       {/* Create New Note Modal */}
-      {isCreating && (
+      {!deleted && isCreating && (
         <NoteEditor
           note={null}
           isNew
