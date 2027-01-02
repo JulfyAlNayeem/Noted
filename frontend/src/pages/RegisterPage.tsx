@@ -201,11 +201,15 @@ export function RegisterPage() {
             </Button>
           </form>
 
-          <div className="mt-4">
-            <Button type="button" variant="outline" className="w-full" onClick={handleContinueAsGuest}>
-              Continue as Guest
-            </Button>
+          <div className="my-4 flex items-center gap-3" aria-hidden="true">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">or</span>
+            <div className="h-px flex-1 bg-border" />
           </div>
+
+          <Button type="button" variant="outline" className="w-full" onClick={handleContinueAsGuest}>
+            Continue in Guest Mode
+          </Button>
         </div>
 
         {/* Security Note */}
